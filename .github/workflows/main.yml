@@ -19,37 +19,74 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.selection.outputs.publish }}
 
     steps:
+      - name: Checkout published portfolio
+        uses: actions/checkout@v4
+        with:
+          path: published
+          persist-credentials: false
+
       - name: Checkout source portfolio
         uses: actions/checkout@v4
         with:
           repository: Onzkuz10/lucasportfolio
           ref: portfolio-site
+          path: source
           ssh-key: ${{ secrets.LUCAS_DEPLOY_KEY }}
           persist-credentials: false
 
+      - name: Protect the published photo selection
+        id: selection
+        run: |
+          published=$(git -C published rev-parse HEAD:photos)
+          source=$(git -C source rev-parse HEAD:public/photos)
+          if [[ "$published" == "$source" ]]; then
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            mkdir dist
+            cp -R published/{index.html,assets,photos,spin,turn,favicon.svg} dist/
+          else
+            echo 'Keeping the published selection until source photos match.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+
       - name: Setup Node.js
+        if: steps.selection.outputs.build == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       - name: Install dependencies
+        if: steps.selection.outputs.build == 'true'
+        working-directory: source
         run: npm ci
 
       - name: Configure GitHub Pages
+        if: steps.selection.outputs.build == 'true'
         uses: actions/configure-pages@v5
         id: pages
 
       - name: Build portfolio
-        run: npm run build -- --base "${{ steps.pages.outputs.base_path }}/"
+        if: steps.selection.outputs.build == 'true'
+        working-directory: source
+        run: npm run build -- --base "${{ steps.pages.outputs.base_path }}/" --outDir ../dist
+
+      - name: Include the published comp card and social preview
+        if: steps.selection.outputs.publish == 'true'
+        run: cp published/{comp-card.pdf,social.jpg} dist/
 
       - name: Upload website
+        if: steps.selection.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    if: needs.build.outputs.publish == 'true'
     needs: build
     runs-on: ubuntu-latest
 

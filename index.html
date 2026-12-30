@@ -3,6 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // Clear the last section or open photo before the browser restores the scroll position.
+      // Fresh visits and Back/Forward keep their deep links.
+      if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+        history.scrollRestoration = 'manual'
+        const home = new URL(location.href)
+        home.hash = ''
+        home.searchParams.delete('photo')
+        history.replaceState(null, '', home.href)
+        window.addEventListener('pageshow', () => {
+          // Chromium can restore its stored position immediately after pageshow.
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+            history.scrollRestoration = 'auto'
+          })
+        }, { once: true })
+      }
+    </script>
     <title>Lucas Saavedra — Model Portfolio</title>
     <meta name="description" content="Explore Lucas Saavedra’s fashion portfolio, casting digitals, measurements and booking information." />
     <meta property="og:title" content="Lucas Saavedra — Model Portfolio" />
@@ -10,8 +28,8 @@
     <meta property="og:image" content="https://nimuri122.github.io/lucas-saavedra/social.jpg" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#ffffff" />
-    <script type="module" crossorigin src="./assets/index-BtFhIXtl.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DKmkRWy6.css">
+    <script type="module" crossorigin src="./assets/index-_Cx6gFnp.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-he8cibe2.css">
   </head>
   <body>
     <div id="root"></div>
